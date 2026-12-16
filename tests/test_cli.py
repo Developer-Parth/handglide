@@ -8,6 +8,34 @@ from unittest import mock
 from handglide.cli import main
 
 
+EXAMPLES = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "examples")
+
+
+class ExamplePlanTests(unittest.TestCase):
+    def test_the_windows_notepad_plan_parses(self):
+        import json
+
+        from handglide.actions import parse_step
+
+        path = os.path.join(EXAMPLES, "notepad-save.json")
+        with open(path, "r", encoding="utf-8") as fh:
+            data = json.load(fh)
+        steps = data["steps"]
+        self.assertTrue(steps)
+        parsed = [parse_step(raw) for raw in steps]
+        self.assertEqual(parsed[-1][0].type, "done")
+
+    def test_the_demo_plan_parses(self):
+        import json
+
+        from handglide.actions import parse_step
+
+        with open(os.path.join(EXAMPLES, "demo.json"), "r", encoding="utf-8") as fh:
+            data = json.load(fh)
+        for raw in data["steps"]:
+            parse_step(raw)
+
+
 def run_cli(argv):
     buffer = io.StringIO()
     with redirect_stdout(buffer):
