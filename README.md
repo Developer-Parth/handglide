@@ -56,7 +56,7 @@ the foreground window, and whether the overlay draws.
 | `uia-bench` | time each UI Automation phase: worker start, first walk, warm walk, depth-limited walk |
 | `capture --out shot.png` | one screenshot |
 | `plan --script steps.json --out plan.png` | draw where each step would land, click nothing |
-| `run --goal "..."` | run the loop; dry run unless `--live` |
+| `run --goal "..."` | run the loop; dry run unless `--live`; a script's own `goal` is used when `--goal` is absent |
 | `run --voice --live` | take the goal by push-to-talk |
 | `voice` | hear one instruction and print it |
 | `sim` | the whole loop on a simulated desktop, no Windows and no model needed |
@@ -137,7 +137,7 @@ handglide/
   check.py          the one-command self check
   simdesktop.py     a fake desktop so all of the above runs anywhere
   cli.py            command line
-tests/              141 tests: python -m unittest discover -s tests -t .
+tests/              148 tests: python -m unittest discover -s tests -t .
 docs/               design notes: architecture, uia, voice, models
 ```
 
