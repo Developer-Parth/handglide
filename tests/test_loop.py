@@ -2,7 +2,7 @@ import unittest
 
 from handglide.capture import open_capture
 from handglide.execute import open_executor
-from handglide.loop import AgentLoop
+from handglide.loop import AgentLoop, DeadlineGate
 from handglide.model import open_model
 from handglide.simdesktop import SimDesktop
 
@@ -106,6 +106,122 @@ class LoopTests(unittest.TestCase):
         self.assertEqual(desktop.log, [])
         self.assertEqual(len(dry.performed), 3)
         self.assertEqual(report.failed, 0)  # nothing to verify in a dry run
+
+
+class ExplodingModel:
+    """A model that fails the way a network adapter can."""
+
+    name = "exploding"
+
+    def decide(self, observation):
+        raise ValueError("the model went wrong")
+
+
+class ExplodingExecutor:
+    """An executor that fails the way a driver call can."""
+
+    name = "exploding"
+    live = True
+
+    def perform(self, action) -> None:
+        raise RuntimeError("the executor exploded")
+
+    def close(self) -> None:
+        return None
+
+
+def sim_harness(script, model=None):
+    desktop = SimDesktop()
+    capture = open_capture("sim", desktop=desktop)
+    executor = open_executor("sim", desktop=desktop)
+    return desktop, AgentLoop(capture, executor, model or open_model("stub", script=script))
+
+
+class RunAlwaysEndsTests(unittest.TestCase):
+    """A run has to come back with a verdict and the reason it stopped."""
+
+    def test_an_exception_from_the_model_ends_the_run_with_its_name(self):
+        _, loop = sim_harness([], model=ExplodingModel())
+        report = loop.run("anything")
+        self.assertIn("ValueError", report.stopped)
+        self.assertIn("the model went wrong", report.stopped)
+        self.assertEqual(report.error, report.stopped)
+        self.assertEqual(len(report.steps), 1)
+        self.assertIn("ValueError", report.steps[0].verdict_text())
+        self.assertIn("verdict: not ok", "\n".join(report.lines()))
+
+    def test_an_exception_from_the_executor_ends_the_run_with_its_name(self):
+        desktop = SimDesktop()
+        capture = open_capture("sim", desktop=desktop)
+        loop = AgentLoop(capture, ExplodingExecutor(), open_model("stub", script=GOOD_SCRIPT))
+        report = loop.run("add eggs")
+        self.assertIn("RuntimeError", report.stopped)
+        self.assertIn("the executor exploded", report.stopped)
+        self.assertEqual(len(report.steps), 1)
+
+    def test_a_raising_step_is_still_reported_as_it_completes(self):
+        seen = []
+        _, loop = sim_harness([], model=ExplodingModel())
+        loop.on_step = seen.append
+        loop.run("anything")
+        self.assertEqual([record.index for record in seen], [1])
+
+    def test_every_live_step_ends_with_a_verdict_or_a_reason(self):
+        bad = [
+            {"action": {"type": "wait", "ms": 1},
+             "expect": {"kind": "change", "min_ratio": 0.01}}
+            for _ in range(3)
+        ]
+        _, loop = sim_harness(bad)
+        report = loop.run("do something impossible")
+        self.assertTrue(report.steps)
+        for record in report.steps:
+            text = record.verdict_text()
+            self.assertTrue(text.startswith(("OK", "FAILED", "rejected:", "failed:")), text)
+        self.assertTrue(report.stopped)
+
+    def test_the_time_limit_ends_the_run_with_a_reason(self):
+        _, loop = sim_harness(GOOD_SCRIPT)
+        ticks = [0.0]
+
+        def tick():
+            ticks[0] += 0.5
+            return ticks[0]
+
+        loop.clock = tick
+        loop.max_seconds = 1.0
+        report = loop.run("add eggs")
+        self.assertTrue(report.stopped.startswith("time limit of 1s"), report.stopped)
+        self.assertLessEqual(len(report.steps), 2)
+        self.assertIn("time limit", "\n".join(report.lines()))
+
+    def test_the_report_always_says_why_it_stopped(self):
+        _, loop = sim_harness(GOOD_SCRIPT)
+        loop.max_steps = 1
+        report = loop.run("add eggs")
+        self.assertEqual(report.stopped, "max steps reached")
+        self.assertIn("stopped: max steps reached", "\n".join(report.lines()))
+
+
+class DeadlineGateTests(unittest.TestCase):
+    def test_the_gate_closes_when_the_time_limit_passes(self):
+        now = [0.0]
+        gate = DeadlineGate(1.0, lambda: now[0], None)
+        self.assertFalse(gate.is_set())
+        self.assertFalse(gate.expired())
+        now[0] = 1.5
+        self.assertTrue(gate.expired())
+        self.assertTrue(gate.is_set())
+
+    def test_the_gate_is_also_the_stop_key(self):
+        import threading
+
+        event = threading.Event()
+        gate = DeadlineGate(None, lambda: 0.0, event)
+        self.assertFalse(gate.is_set())
+        event.set()
+        self.assertTrue(gate.is_set())
+        self.assertFalse(gate.expired())
 
 
 if __name__ == "__main__":
