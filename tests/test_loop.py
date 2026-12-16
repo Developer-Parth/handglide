@@ -24,7 +24,27 @@ def harness(script):
     return desktop, AgentLoop(capture, executor, model), model
 
 
+NOTEPAD_SHAPED = [
+    {"action": {"type": "click", "x": 300, "y": 210},
+     "expect": {"kind": "change", "region": [200, 130, 300, 200]}},
+    {"action": {"type": "type", "text": "handglide typed this sentence."},
+     "expect": {"kind": "change", "region": [96, 134, 528, 360], "min_ratio": 0.0005}},
+    {"action": {"type": "click", "x": 1205, "y": 469},
+     "expect": {"kind": "change", "region": [1130, 446, 150, 46], "min_ratio": 0.005}},
+]
+
+
 class LoopTests(unittest.TestCase):
+    def test_a_notepad_shaped_task_runs_end_to_end(self):
+        """The shape of the Windows Notepad task: click, type a sentence, save."""
+        desktop, loop, model = harness(NOTEPAD_SHAPED)
+        report = loop.run("open the editor, type a sentence and save it")
+        self.assertEqual(report.stopped, "done")
+        self.assertEqual(report.failed, 0)
+        self.assertEqual(report.verified, 3)
+        self.assertIn("handglide typed this sentence.", " ".join(desktop.lines))
+        self.assertEqual(desktop.saves, 1)
+
     def test_every_step_is_verified_and_the_run_completes(self):
         desktop, loop, model = harness(GOOD_SCRIPT)
         report = loop.run("add eggs to the notes")
