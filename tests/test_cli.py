@@ -47,6 +47,18 @@ class ExamplePlanTests(unittest.TestCase):
             parse_step(raw)
 
 
+def write_script(directory, name, goal, steps):
+    import json
+
+    path = os.path.join(directory, name)
+    with open(path, "w", encoding="utf-8") as fh:
+        json.dump({"goal": goal, "steps": steps}, fh)
+    return path
+
+
+WAIT_STEP = {"action": {"type": "wait", "ms": 1}, "expect": {"kind": "settle"}}
+
+
 def run_cli(argv):
     buffer = io.StringIO()
     with redirect_stdout(buffer):
@@ -90,6 +102,47 @@ class CliTests(unittest.TestCase):
             code, out = run_cli(["voice"])
         self.assertEqual(code, 2)
         self.assertIn("not available here", out)
+
+    def test_a_script_goal_is_reported_without_the_goal_flag(self):
+        import tempfile
+
+        with tempfile.TemporaryDirectory() as tmp:
+            path = write_script(tmp, "task.json", "write the shopping list", [WAIT_STEP])
+            code, out = run_cli(["run", "--script", path, "--max-seconds", "30"])
+        self.assertEqual(code, 0)
+        self.assertIn("goal: write the shopping list", out)
+        self.assertNotIn("no goal given", out)
+
+    def test_the_goal_flag_wins_over_the_script_goal(self):
+        import tempfile
+
+        with tempfile.TemporaryDirectory() as tmp:
+            path = write_script(tmp, "task.json", "write the shopping list", [WAIT_STEP])
+            code, out = run_cli(["run", "--script", path, "--goal", "from the flag",
+                                 "--max-seconds", "30"])
+        self.assertEqual(code, 0)
+        self.assertIn("goal: from the flag", out)
+        self.assertNotIn("write the shopping list", out)
+
+    def test_the_sim_command_uses_the_script_goal(self):
+        import tempfile
+
+        with tempfile.TemporaryDirectory() as tmp:
+            path = write_script(tmp, "task.json", "type into the notes", [WAIT_STEP])
+            code, out = run_cli(["sim", "--script", path, "--out", tmp])
+        self.assertEqual(code, 0)
+        self.assertIn("goal: type into the notes", out)
+
+    def test_a_run_that_raised_exits_non_zero(self):
+        import tempfile
+
+        with tempfile.TemporaryDirectory() as tmp:
+            path = write_script(tmp, "bad.json", "click nowhere",
+                                [{"action": {"type": "click"}}])
+            code, out = run_cli(["run", "--script", path, "--max-seconds", "30"])
+        self.assertEqual(code, 1)
+        self.assertIn("ActionError", out)
+        self.assertIn("verdict: not ok", out)
 
     def test_a_run_takes_a_time_limit(self):
         from handglide.cli import build_parser
