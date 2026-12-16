@@ -56,47 +56,74 @@ function Type-Name($controlType) {
   return ($name -replace '^ControlType\.', '')
 }
 
+# One cache request, built once: it names exactly the properties the snapshot
+# reports, so a walk fetches them alongside the tree instead of asking for each
+# one separately. Asking for a property outside the cache is a round trip to the
+# application, and a 12-control window was costing about 80 of them.
+function New-CacheRequest {
+  $cache = New-Object System.Windows.Automation.CacheRequest
+  $properties = @(
+    [System.Windows.Automation.AutomationElement]::NameProperty,
+    [System.Windows.Automation.AutomationElement]::ControlTypeProperty,
+    [System.Windows.Automation.AutomationElement]::AutomationIdProperty,
+    [System.Windows.Automation.AutomationElement]::BoundingRectangleProperty,
+    [System.Windows.Automation.AutomationElement]::IsEnabledProperty,
+    [System.Windows.Automation.AutomationElement]::IsOffscreenProperty
+  )
+  foreach ($property in $properties) { $cache.Add($property) }
+  $cache.TreeFilter = [System.Windows.Automation.Automation]::ControlViewCondition
+  return $cache
+}
+
+$script:cache = New-CacheRequest
+
 function Collect($maxDepth, $maxNodes) {
   $nodes = New-Object System.Collections.ArrayList
   $script:map = @{}
   $hwnd = [HandglideNative]::GetForegroundWindow()
   if ($hwnd -eq [IntPtr]::Zero) { return @{ nodes = $nodes; root = $null } }
-  $root = [System.Windows.Automation.AutomationElement]::FromHandle($hwnd)
-  if ($null -eq $root) { return @{ nodes = $nodes; root = $null } }
   $walker = [System.Windows.Automation.TreeWalker]::ControlViewWalker
+  $root = $null
+  $script:cache.Push()
+  try {
+    $root = [System.Windows.Automation.AutomationElement]::FromHandle($hwnd)
+    if ($null -eq $root) { return @{ nodes = $nodes; root = $null } }
 
-  function Add-Node($el, $path, $depth) {
-    if ($nodes.Count -ge $maxNodes) { return }
-    $current = $el.Current
-    $rect = $null
-    try {
-      $bounds = $current.BoundingRectangle
-      if (-not $bounds.IsEmpty) {
-        $rect = @([int]$bounds.X, [int]$bounds.Y, [int]$bounds.Width, [int]$bounds.Height)
+    function Add-Node($el, $path, $depth) {
+      if ($nodes.Count -ge $maxNodes) { return }
+      $cached = $el.Cached
+      $rect = $null
+      try {
+        $bounds = $cached.BoundingRectangle
+        if (-not $bounds.IsEmpty) {
+          $rect = @([int]$bounds.X, [int]$bounds.Y, [int]$bounds.Width, [int]$bounds.Height)
+        }
+      } catch { }
+      $null = $nodes.Add([ordered]@{
+        path = $path
+        name = [string]$cached.Name
+        control_type = (Type-Name $cached.ControlType)
+        automation_id = [string]$cached.AutomationId
+        rect = $rect
+        enabled = [bool]$cached.IsEnabled
+        offscreen = [bool]$cached.IsOffscreen
+        depth = $depth
+      })
+      $script:map[$path] = $el
+      if ($depth -ge $maxDepth) { return }
+      $child = $walker.GetFirstChild($el, $script:cache)
+      $index = 0
+      while ($null -ne $child -and $nodes.Count -lt $maxNodes) {
+        Add-Node $child ("$path/$index") ($depth + 1)
+        $child = $walker.GetNextSibling($child, $script:cache)
+        $index = $index + 1
       }
-    } catch { }
-    $null = $nodes.Add([ordered]@{
-      path = $path
-      name = [string]$current.Name
-      control_type = (Type-Name $current.ControlType)
-      automation_id = [string]$current.AutomationId
-      rect = $rect
-      enabled = [bool]$current.IsEnabled
-      offscreen = [bool]$current.IsOffscreen
-      depth = $depth
-    })
-    $script:map[$path] = $el
-    if ($depth -ge $maxDepth) { return }
-    $child = $walker.GetFirstChild($el)
-    $index = 0
-    while ($null -ne $child -and $nodes.Count -lt $maxNodes) {
-      Add-Node $child ("$path/$index") ($depth + 1)
-      $child = $walker.GetNextSibling($child)
-      $index = $index + 1
     }
-  }
 
-  Add-Node $root "0" 0
+    Add-Node $root "0" 0
+  } finally {
+    $script:cache.Pop()
+  }
   return @{ nodes = $nodes; root = $root }
 }
 
@@ -122,13 +149,26 @@ while ($true) {
     $nodes = 400
     if ($request.max_depth) { $depth = [int]$request.max_depth }
     if ($request.max_nodes) { $nodes = [int]$request.max_nodes }
-    $state = Collect $depth $nodes
-    if ($null -eq $state.root) {
-      Respond @{ ok = $false; kind = "error"; error = "no foreground window" }
+    if ($op -eq "snapshot") {
+      $state = Collect $depth $nodes
+      if ($null -eq $state.root) {
+        Respond @{ ok = $false; kind = "error"; error = "no foreground window" }
+        continue
+      }
+      Respond @{ ok = $true; nodes = @($state.nodes) }
       continue
     }
-    if ($op -eq "snapshot") { Respond @{ ok = $true; nodes = @($state.nodes) }; continue }
+    # Invoking, setting a value or focusing reuses the tree the last snapshot
+    # walked. Only an unknown path pays for a fresh walk, so an action after a
+    # snapshot costs no tree traversal at all.
     $path = [string]$request.path
+    if (-not $script:map.ContainsKey($path)) {
+      $state = Collect $depth $nodes
+      if ($null -eq $state.root) {
+        Respond @{ ok = $false; kind = "error"; error = "no foreground window" }
+        continue
+      }
+    }
     $element = $script:map[$path]
     if ($null -eq $element) {
       Respond @{ ok = $false; kind = "not_found"; error = "no control at $path" }
@@ -155,6 +195,20 @@ while ($true) {
   }
 }
 """
+
+
+def _startup_kwargs() -> Dict[str, Any]:
+    """Keep the worker's console off the user's screen.
+
+    A PowerShell started from a console application can bring up its own
+    console window. On a machine someone is using that is a black box flashing
+    on every call, and it can take focus, which would also spoil any timing
+    measured while it is up. CREATE_NO_WINDOW starts the worker with no console
+    at all; it is a Windows-only flag, so nothing is added elsewhere.
+    """
+    if sys.platform != "win32":
+        return {}
+    return {"creationflags": getattr(subprocess, "CREATE_NO_WINDOW", 0x08000000)}
 
 
 class PowerShellUiaProvider:
@@ -188,6 +242,7 @@ class PowerShellUiaProvider:
         self._process = subprocess.Popen(
             self.command, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
             stderr=subprocess.PIPE, text=True, encoding="utf-8", bufsize=1,
+            **_startup_kwargs(),
         )
         threading.Thread(target=self._read_stdout, args=(self._process,), daemon=True).start()
         threading.Thread(target=self._read_stderr, args=(self._process,), daemon=True).start()
