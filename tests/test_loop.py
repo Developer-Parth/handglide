@@ -203,6 +203,58 @@ class RunAlwaysEndsTests(unittest.TestCase):
         self.assertIn("stopped: max steps reached", "\n".join(report.lines()))
 
 
+class RejectedStepTests(unittest.TestCase):
+    """Rejected steps are counted and named, and still do not fail the run."""
+
+    def test_a_run_where_nothing_landed_says_so_and_still_exits_zero(self):
+        script = [{"action": {"type": "click", "x": 5000, "y": 5000}}]
+        _, loop = sim_harness(script)
+        report = loop.run("click nowhere")
+        self.assertEqual(report.rejected, 1)
+        self.assertTrue(report.nothing_landed)
+        self.assertEqual(report.outcome, "ok")
+        text = "\n".join(report.lines())
+        self.assertIn("rejected: 1", text)
+        self.assertIn("nothing landed", text)
+
+    def test_a_run_with_one_rejected_step_and_one_landed_does_not_claim_nothing_landed(self):
+        script = [
+            {"action": {"type": "click", "x": 1205, "y": 469},
+             "expect": {"kind": "change", "region": [1130, 446, 150, 46], "min_ratio": 0.005}},
+            {"action": {"type": "click", "x": 5000, "y": 5000}},
+        ]
+        _, loop = sim_harness(script)
+        report = loop.run("click one thing and one nowhere")
+        self.assertEqual(report.rejected, 1)
+        self.assertEqual(report.verified, 1)
+        self.assertFalse(report.nothing_landed)
+        text = "\n".join(report.lines())
+        self.assertIn("rejected: 1", text)
+        self.assertNotIn("nothing landed", text)
+
+    def test_a_stop_key_stop_is_counted_as_rejected_and_not_as_a_failure(self):
+        from handglide.execute.base import StopKeyTripped
+
+        class TrippingExecutor:
+            name = "tripping"
+            live = True
+
+            def perform(self, action) -> None:
+                raise StopKeyTripped("stop key is down; no further input was sent")
+
+            def close(self) -> None:
+                return None
+
+        desktop = SimDesktop()
+        capture = open_capture("sim", desktop=desktop)
+        loop = AgentLoop(capture, TrippingExecutor(), open_model("stub", script=GOOD_SCRIPT))
+        report = loop.run("stop during the first action")
+        self.assertEqual(report.stopped, "stop key pressed")
+        self.assertEqual(report.rejected, 1)
+        self.assertEqual(report.failed, 0)
+        self.assertEqual(report.outcome, "ok")
+
+
 class DeadlineGateTests(unittest.TestCase):
     def test_the_gate_closes_when_the_time_limit_passes(self):
         now = [0.0]
