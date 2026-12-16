@@ -39,3 +39,24 @@ does not answer. A stuck call costs one timeout, never the run.
    rectangle (and type into it for `set_value`).
 3. The tree is empty or nothing matches: the step is refused with a message
    that tells the model to use coordinates. It never clicks a stale position.
+
+## Cost, and where it goes
+
+`python -m handglide uia-bench` times each phase on the machine that will run
+it: worker start (process plus the one-time assembly load), a warm round trip,
+the first walk after start, warm walks, and a depth-limited walk. `check` only
+reports one cold call, which cannot tell startup apart from the walk.
+
+Two things keep the walk cheap:
+
+- One cache request names the six properties a snapshot reports, and the walk
+  uses the `TreeWalker.GetFirstChild` / `GetNextSibling` overloads that take a
+  `CacheRequest`, so those properties arrive with the tree instead of one round trip each. Reading a
+  property outside the cache is a separate call into the application.
+- An action reuses the tree the last snapshot walked. Only a path the map does
+  not already know pays for a fresh walk, so acting after a snapshot costs no
+  traversal at all.
+
+The worker starts with no console window (`CREATE_NO_WINDOW`), so it never
+flashes a black box on the screen and never takes focus away from the app being
+driven.
