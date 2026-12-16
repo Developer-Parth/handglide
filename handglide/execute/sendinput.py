@@ -9,12 +9,14 @@ action rather than after it.
 from __future__ import annotations
 
 import ctypes
+import shutil
+import subprocess
 import sys
 import time
 from ctypes import wintypes as w
 
 from .. import coords
-from ..actions import Action, Click, Done, Key, Scroll, Type, Wait
+from ..actions import Action, Click, Done, Key, Launch, Scroll, Type, Wait
 
 if sys.platform != "win32":
     raise ImportError("handglide.execute.sendinput is Windows-only")
@@ -102,6 +104,9 @@ class SendInputExecutor:
     def perform(self, action: Action) -> None:
         if isinstance(action, Done):
             return
+        if isinstance(action, Launch):
+            self._launch(action)
+            return
         if isinstance(action, Wait):
             time.sleep(action.ms / 1000.0)
             return
@@ -134,6 +139,14 @@ class SendInputExecutor:
         if isinstance(action, Key):
             self._press_keys(action.keys)
             return
+
+    def _launch(self, action: Launch) -> None:
+        """Start a program without going through the Start menu."""
+        if sys.platform != "win32":
+            raise RuntimeError("launching an application needs Windows")
+        executable = shutil.which(action.app) or action.app
+        subprocess.Popen([executable, *action.args], close_fds=True)
+        time.sleep(0.4)
 
     def _type_text(self, text: str) -> None:
         for char in text:
