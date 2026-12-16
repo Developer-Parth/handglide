@@ -25,6 +25,17 @@ class ExamplePlanTests(unittest.TestCase):
         parsed = [parse_step(raw) for raw in steps]
         self.assertEqual(parsed[-1][0].type, "done")
 
+    def test_the_notepad_plan_clicks_nothing_and_checks_the_whole_frame(self):
+        import json
+
+        path = os.path.join(EXAMPLES, "notepad-save.json")
+        with open(path, "r", encoding="utf-8") as fh:
+            data = json.load(fh)
+        for raw in data["steps"]:
+            with self.subTest(step=raw["action"]["type"]):
+                self.assertNotEqual(raw["action"]["type"], "click")
+                self.assertNotIn("region", raw.get("expect") or {})
+
     def test_the_demo_plan_parses(self):
         import json
 
@@ -79,6 +90,14 @@ class CliTests(unittest.TestCase):
             code, out = run_cli(["voice"])
         self.assertEqual(code, 2)
         self.assertIn("not available here", out)
+
+    def test_a_run_takes_a_time_limit(self):
+        from handglide.cli import build_parser
+
+        args = build_parser().parse_args(["run", "--goal", "x", "--max-seconds", "12.5"])
+        self.assertEqual(args.max_seconds, 12.5)
+        default = build_parser().parse_args(["run", "--goal", "x"])
+        self.assertEqual(default.max_seconds, 300.0)
 
     def test_voice_demo_prints_a_transcript(self):
         code, out = run_cli(["voice", "--demo", "open the notes"])
