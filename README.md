@@ -1,31 +1,47 @@
-<p align="center"><img src="assets/logo.svg" alt="handglide" width="96" height="96"></p>
-
 # handglide
 
-An open-source computer-use agent for Windows: a desktop agent you can talk to that sees the screen and drives apps.
+An open-source computer-use agent for Windows. You give it a goal in words, by
+typing or by voice; it looks at the screen, decides one action at a time,
+performs it with real mouse and keyboard input or through Windows UI
+Automation, and then **checks that the screen actually changed the way the step
+needed** before going on.
 
-**An open-source alternative to tools like OpenAI's Skydive, built for Windows.** Skydive is OpenAI's product; this project is not affiliated with OpenAI and is not a copy of it.
+Written from scratch: Python 3.10+, standard library only, no third-party
+capture library, no UI automation framework, no SDK.
 
-## Status
+```
+python -m handglide check                   # one command: what works here, in plain lines
+python -m handglide plan --script examples/demo.json --out plan.png
+python -m handglide run --goal "..."        # dry run
+python -m handglide run --goal "..." --live # let it act
+```
 
-Early, and it runs on Windows 11. Python 3.10+, standard library only: no third-party capture library, no UI automation framework, no SDK.
+[QUICKSTART.md](QUICKSTART.md) has the exact commands in order.
 
-What exists today:
+## What works today, and what does not
 
-- screen capture through GDI at 1920x1080, measured at about 29 fps
-- input through SendInput
-- app control through Windows UI Automation
-- an overlay that shows what the agent is doing
-- F12 to stop it at any point
-- voice recording for spoken instructions
-- a model seam with a stub adapter and a local adapter, so a model can be swapped in
+| Part | State |
+| --- | --- |
+| Action schema, parsing and validation | works, covered by tests |
+| Frame diff, region diff, change map | works, covered by tests |
+| Settle + "did it change" verification | works, covered by tests |
+| The loop: capture, decide, act, verify, stop | works, covered by tests on the simulated desktop |
+| Dry-run planner + PNG preview of where each action lands | works, covered by tests |
+| Simulated desktop (no Windows, no model, no key) | works, covered by tests |
+| Stub model adapter | works, covered by tests |
+| UI Automation: find and act on controls by name | logic, executor and timeouts covered by tests against fake providers; the Windows provider has **not yet run on Windows** |
+| Voice: push-to-talk into the loop's text | orchestration and command transcriber covered by tests; the winmm recorder and F9 waiter have **not yet run on Windows** |
+| Model adapters: local server, Gemini, OpenAI-compatible | request and reply handling covered by tests; never called against a live endpoint |
+| GDI BitBlt capture backend | written, **not yet run on Windows** |
+| DXGI Desktop Duplication backend | written, **not yet run on Windows** |
+| SendInput executor (click, type, keys, scroll) | written, **not yet run on Windows** |
+| On-screen click-through overlay | written, **not yet run on Windows** |
+| Stop key (F12) | written, **not yet run on Windows** |
 
-## What does not work yet
-
-- DXGI capture is unproven outside a remote session
-- UI Automation latency is high and is being tuned
-- no vision model is wired in yet
-- no installer and no releases
+The Windows pieces need a real desktop to prove. `python -m handglide check`
+is the command that does the proving: it prints which capture backend worked,
+the real frame time, whether SendInput is ready, whether UI Automation can see
+the foreground window, and whether the overlay draws.
 
 ## Commands
 
@@ -85,7 +101,7 @@ Details: [docs/voice.md](docs/voice.md).
 ## Models
 
 One interface, four adapters: `stub` (a script), `local` (Ollama, LM Studio,
-llama.cpp, vLLM), `gemini` (a key you supply), `openai` (any compatible
+llama.cpp, vLLM), `gemini` (a key you already have), `openai` (any compatible
 endpoint). handglide never creates a key, an account or a card. Details:
 [docs/models.md](docs/models.md).
 
@@ -116,7 +132,7 @@ handglide/
   check.py          the one-command self check
   simdesktop.py     a fake desktop so all of the above runs anywhere
   cli.py            command line
-tests/              the test suite: python -m unittest discover -s tests -t .
+tests/              99 tests: python -m unittest discover -s tests -t .
 docs/               design notes: architecture, uia, voice, models
 ```
 
@@ -134,8 +150,7 @@ docs/               design notes: architecture, uia, voice, models
   next frame.
 - Windows 10/11 for the real backends. Everything else runs anywhere.
 
-## License
+## Licence and credits
 
-MIT. See [LICENSE](LICENSE).
-
-The approach follows existing open-source computer-use projects; attribution is added as code from those approaches lands. Not affiliated with OpenAI or any other project.
+Not decided yet, on purpose: the licence, and any credit line, are the project
+owner's call and are left out until he approves the wording.
