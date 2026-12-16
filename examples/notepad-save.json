@@ -1,0 +1,136 @@
+{
+  "goal": "open Notepad, type a sentence, and save it to the Desktop",
+  "note": "The one machine-specific value is the Desktop path in the save step. Change thukr if the Windows user name differs.",
+  "steps": [
+    {
+      "thought": "Start Notepad directly instead of hunting through the Start menu.",
+      "action": {
+        "type": "launch",
+        "app": "notepad"
+      },
+      "expect": {
+        "kind": "change",
+        "region": [
+          0,
+          0,
+          1920,
+          1080
+        ],
+        "min_ratio": 0.002
+      }
+    },
+    {
+      "thought": "Wait for the window to appear.",
+      "action": {
+        "type": "wait",
+        "ms": 1500
+      },
+      "expect": {
+        "kind": "settle"
+      }
+    },
+    {
+      "thought": "Click into the text area so typing lands in the document.",
+      "action": {
+        "type": "click",
+        "x": 900,
+        "y": 500
+      },
+      "expect": {
+        "kind": "no_change",
+        "region": [
+          300,
+          200,
+          1200,
+          600
+        ],
+        "min_ratio": 0.01
+      }
+    },
+    {
+      "thought": "Type the sentence.",
+      "action": {
+        "type": "type",
+        "text": "handglide typed this sentence on Windows."
+      },
+      "expect": {
+        "kind": "change",
+        "region": [
+          300,
+          200,
+          1200,
+          600
+        ],
+        "min_ratio": 0.0002
+      }
+    },
+    {
+      "thought": "Save with Ctrl+S so the file dialog opens.",
+      "action": {
+        "type": "key",
+        "keys": "ctrl+s"
+      },
+      "expect": {
+        "kind": "change",
+        "region": [
+          0,
+          0,
+          1920,
+          1080
+        ],
+        "min_ratio": 0.002
+      }
+    },
+    {
+      "thought": "Wait for the save dialog.",
+      "action": {
+        "type": "wait",
+        "ms": 900
+      },
+      "expect": {
+        "kind": "settle"
+      }
+    },
+    {
+      "thought": "Type the full path so it lands on the Desktop, not in Documents.",
+      "action": {
+        "type": "type",
+        "text": "C:\\Users\\thukr\\Desktop\\handglide-sentence.txt"
+      },
+      "expect": {
+        "kind": "change",
+        "region": [
+          0,
+          0,
+          1920,
+          1080
+        ],
+        "min_ratio": 0.0005
+      }
+    },
+    {
+      "thought": "Confirm the save.",
+      "action": {
+        "type": "key",
+        "keys": "enter"
+      },
+      "expect": {
+        "kind": "change",
+        "region": [
+          0,
+          0,
+          1920,
+          1080
+        ],
+        "min_ratio": 0.002
+      }
+    },
+    {
+      "thought": "Notepad is back with the sentence in it, so the task is done.",
+      "action": {
+        "type": "done",
+        "summary": "typed a sentence in Notepad and saved it to the Desktop"
+      }
+    }
+  ]
+}
