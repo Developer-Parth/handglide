@@ -295,6 +295,33 @@ def cmd_sim(args: argparse.Namespace) -> int:
     return 0 if report.failed == 0 else 1
 
 
+def cmd_uia_bench(args: argparse.Namespace) -> int:
+    if sys.platform != "win32":
+        print("uia-bench measures the Windows provider; this machine is not Windows")
+        return 2
+    from .uia_bench import bench, report
+    from .uia_win import PowerShellUiaProvider
+
+    provider = PowerShellUiaProvider(timeout_s=10.0)
+    try:
+        phases = bench(provider, rounds=max(1, args.rounds))
+        window = ""
+        try:
+            elements = provider.snapshot()
+            if elements:
+                window = elements[0].name
+        except Exception:  # noqa: BLE001 - the bench already ran; the name is a nicety
+            pass
+    finally:
+        provider.close()
+    if args.json:
+        print(json.dumps({"phases": [{"name": p.name, "ms": round(p.ms, 1), "note": p.note}
+                                     for p in phases], "window": window}, indent=2))
+        return 0
+    print(report(phases, window or None))
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="handglide", description="An open-source computer-use agent for Windows.")
     parser.add_argument("--version", action="version", version=f"handglide {__version__}")
@@ -340,6 +367,11 @@ def build_parser() -> argparse.ArgumentParser:
     add_common(p)
     p.add_argument("--json", action="store_true")
     p.set_defaults(func=cmd_check)
+
+    p = sub.add_parser("uia-bench", help="time each UI Automation phase on this machine")
+    p.add_argument("--rounds", type=int, default=3, help="warm snapshots to time")
+    p.add_argument("--json", action="store_true")
+    p.set_defaults(func=cmd_uia_bench)
 
     p = sub.add_parser("voice", help="push-to-talk: hear one instruction and print it")
     p.add_argument("--demo", default="", help="print a canned transcript instead of using a microphone")
