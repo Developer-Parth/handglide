@@ -67,3 +67,63 @@ class ActionSchemaTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class LaunchTests(unittest.TestCase):
+    def test_a_launch_step_parses(self):
+        from handglide.actions import Launch, parse_action
+
+        action = parse_action({"type": "launch", "app": "notepad"})
+        self.assertIsInstance(action, Launch)
+        self.assertEqual(action.app, "notepad")
+        self.assertEqual(action.args, ())
+
+    def test_launch_takes_arguments(self):
+        from handglide.actions import parse_action
+
+        action = parse_action({"type": "launch", "app": "notepad", "args": ["notes.txt"]})
+        self.assertEqual(action.args, ("notes.txt",))
+
+    def test_launch_needs_an_app(self):
+        from handglide.actions import ActionError, parse_action
+
+        with self.assertRaises(ActionError):
+            parse_action({"type": "launch", "app": "  "})
+
+    def test_a_launch_verifies_by_settling(self):
+        from handglide.actions import Launch, default_expect
+
+        self.assertEqual(default_expect(Launch(app="notepad")).kind, "settle")
+
+    def test_the_simulated_desktop_records_the_launch(self):
+        from handglide.actions import Launch
+        from handglide.execute.sim import SimExecutor
+        from handglide.simdesktop import SimDesktop
+
+        desktop = SimDesktop()
+        SimExecutor(desktop).perform(Launch(app="notepad"))
+        self.assertIn("launch notepad", desktop.log)
+
+
+class DescribeTests(unittest.TestCase):
+    def test_every_action_type_describes_itself_without_raising(self):
+        from handglide.actions import parse_action, describe
+
+        raw = [
+            {"type": "launch", "app": "notepad"},
+            {"type": "click", "x": 10, "y": 20},
+            {"type": "type", "text": "hi"},
+            {"type": "key", "keys": "ctrl+s"},
+            {"type": "wait", "ms": 100},
+            {"type": "done", "summary": "finished"},
+            {"type": "done"},
+        ]
+        for item in raw:
+            action = parse_action(item)
+            self.assertIsInstance(describe(action), str)
+
+    def test_a_done_action_keeps_its_summary_in_the_description(self):
+        from handglide.actions import parse_action, describe
+
+        self.assertEqual(describe(parse_action({"type": "done", "summary": "saved it"})),
+                         "done: saved it")
