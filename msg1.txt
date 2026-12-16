@@ -1,1 +1,0 @@
-Fix README: status, licence and attribution
