@@ -126,7 +126,10 @@ of the overlay.
 and every step carries a verdict, a rejection, or the name of the exception
 that ended it, so a run cannot go quiet with nothing to show. An exception
 inside the loop is recorded against its step as `RuntimeError: ...` and ends
-the run with that reason instead of escaping as a traceback. `--max-seconds`
+the run with that reason instead of escaping as a traceback. Steps refused
+before input are counted separately as `rejected`, next to `failed`, and a run
+where every step was rejected says so on its verdict line; it still counts as
+success, because a person pressing F12 has not had a failure. `--max-seconds`
 (300 s by default) is the ceiling: it is checked between steps and passed into
 the settle wait, so a screen that keeps changing ends the run with
 "time limit of 300s reached" rather than waiting on the step cap.
