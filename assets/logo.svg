@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128" role="img" aria-label="handglide logo">
+  <g fill="none" stroke-width="12" stroke-linecap="round">
+    <path d="M24 104 L104 24" stroke="#F97316"/>
+    <path d="M24 76 L76 24" stroke="#475569"/>
+    <path d="M52 104 L104 52" stroke="#475569"/>
+  </g>
+</svg>
