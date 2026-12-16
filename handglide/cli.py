@@ -236,11 +236,13 @@ def cmd_run(args: argparse.Namespace) -> int:
             print("DRY RUN: nothing will be clicked. Add --live to perform input.")
         loop = AgentLoop(
             capture, executor, model, max_steps=args.max_steps,
+            max_seconds=args.max_seconds or None,
             stop_event=stop_key.event if live else None,
-            on_step=lambda rec: print("  " + " | ".join(str(v) for v in rec.to_dict().values())),
+            on_step=lambda rec: print("  " + " | ".join(str(v) for v in rec.to_dict().values()),
+                                      flush=True),
         )
         report = loop.run(goal or "no goal given", dry_run=not live)
-        print("\n".join(report.lines()))
+        print("\n".join(report.lines()), flush=True)
         if report.final_frame is not None:
             out = os.path.join(args.out or ".", "final.png")
             write_png(report.final_frame, out)
@@ -361,6 +363,8 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--no-uia", action="store_true", help="do not use UI Automation, only pixels")
     p.add_argument("--out", default="")
     p.add_argument("--max-steps", type=int, default=25)
+    p.add_argument("--max-seconds", type=float, default=300.0,
+                   help="end the run after this many seconds, with a verdict; 0 means no limit")
     p.set_defaults(func=cmd_run)
 
     p = sub.add_parser("check", help="one command: what works on this machine, in plain lines")
