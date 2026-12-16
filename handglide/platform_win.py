@@ -47,6 +47,45 @@ class BITMAPINFO(ctypes.Structure):
     _fields_ = [("bmiHeader", BITMAPINFOHEADER), ("bmiColors", w.DWORD * 3)]
 
 
+_MONITOR_CALLBACK = ctypes.WINFUNCTYPE(ctypes.c_int, w.HMONITOR, w.HDC, ctypes.POINTER(RECT), w.LPARAM)
+
+UINT_PTR = ctypes.c_size_t
+LRESULT = ctypes.c_ssize_t
+
+user32.SetProcessDpiAwarenessContext.restype = w.BOOL
+user32.SetProcessDpiAwarenessContext.argtypes = [ctypes.c_void_p]
+
+user32.SetProcessDPIAware.restype = w.BOOL
+user32.SetProcessDPIAware.argtypes = []
+
+user32.GetSystemMetrics.restype = ctypes.c_int
+user32.GetSystemMetrics.argtypes = [ctypes.c_int]
+
+user32.EnumDisplayMonitors.restype = w.BOOL
+user32.EnumDisplayMonitors.argtypes = [w.HDC, ctypes.POINTER(RECT), _MONITOR_CALLBACK, w.LPARAM]
+
+user32.GetMonitorInfoW.restype = w.BOOL
+user32.GetMonitorInfoW.argtypes = [w.HMONITOR, ctypes.POINTER(MONITORINFOEXW)]
+
+user32.GetForegroundWindow.restype = w.HWND
+user32.GetForegroundWindow.argtypes = []
+
+user32.GetWindowRect.restype = w.BOOL
+user32.GetWindowRect.argtypes = [w.HWND, ctypes.POINTER(RECT)]
+
+user32.GetWindowTextLengthW.restype = ctypes.c_int
+user32.GetWindowTextLengthW.argtypes = [w.HWND]
+
+user32.GetWindowTextW.restype = ctypes.c_int
+user32.GetWindowTextW.argtypes = [w.HWND, w.LPWSTR, ctypes.c_int]
+
+user32.VkKeyScanW.restype = ctypes.c_short
+user32.VkKeyScanW.argtypes = [w.WORD]
+
+user32.GetAsyncKeyState.restype = ctypes.c_short
+user32.GetAsyncKeyState.argtypes = [ctypes.c_int]
+
+
 def set_dpi_aware() -> str:
     """Make every coordinate handglide sees a physical pixel.
 
@@ -82,8 +121,6 @@ def virtual_screen() -> Tuple[int, int, int, int]:
         user32.GetSystemMetrics(SM_CYVIRTUALSCREEN),
     )
 
-
-_MONITOR_CALLBACK = ctypes.WINFUNCTYPE(ctypes.c_int, w.HMONITOR, w.HDC, ctypes.POINTER(RECT), w.LPARAM)
 
 
 def monitors() -> List[Dict[str, object]]:
