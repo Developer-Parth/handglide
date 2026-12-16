@@ -53,7 +53,6 @@ the foreground window, and whether the overlay draws.
 | --- | --- |
 | `check` | one line per capability, with the number that decided it; clicks nothing |
 | `selftest` | capture speed and a screenshot, in more detail |
-| `uia-bench` | time each UI Automation phase: worker start, first walk, warm walk, depth-limited walk |
 | `capture --out shot.png` | one screenshot |
 | `plan --script steps.json --out plan.png` | draw where each step would land, click nothing |
 | `run --goal "..."` | run the loop; dry run unless `--live` |
