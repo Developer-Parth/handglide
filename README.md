@@ -1,3 +1,5 @@
+<p align="center"><img src="assets/logo.svg" alt="handglide" width="96" height="96"></p>
+
 # handglide
 
 An open-source computer-use agent for Windows: a desktop agent you can talk to that sees the screen and drives apps.
