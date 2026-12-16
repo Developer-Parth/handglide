@@ -1,0 +1,7 @@
+Measure UI Automation properly, and fix the walk
+
+uia-bench splits worker start from the walk. On Windows 11 a warm snapshot of 17 controls takes 38.4 ms, the first snapshot after start takes 193.5 ms, and the worker start is 910 ms paid once per run. The 1744 ms that check used to report was that startup, not the walk.
+
+The walk uses the TreeWalker.GetFirstChild and GetNextSibling overloads that take a CacheRequest. The earlier method names did not exist and threw on Windows.
+
+describe() no longer assumes every action has a summary, which crashed the Notepad run on its first step. push.ps1 pushes the folder it is run from and prints it, instead of a hardcoded path.
