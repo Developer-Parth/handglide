@@ -63,6 +63,84 @@ class WNDCLASSW(ctypes.Structure):
 
 WNDPROC = ctypes.WINFUNCTYPE(ctypes.c_longlong, w.HWND, w.UINT, w.WPARAM, w.LPARAM)
 
+UINT_PTR = ctypes.c_size_t
+LRESULT = ctypes.c_ssize_t
+TIMERPROC = ctypes.c_void_p
+
+kernel32.GetModuleHandleW.restype = w.HMODULE
+kernel32.GetModuleHandleW.argtypes = [w.LPCWSTR]
+
+user32.RegisterClassW.restype = w.ATOM
+user32.RegisterClassW.argtypes = [ctypes.POINTER(WNDCLASSW)]
+
+user32.CreateWindowExW.restype = w.HWND
+user32.CreateWindowExW.argtypes = [
+    w.DWORD, w.LPCWSTR, w.LPCWSTR, w.DWORD,
+    ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_int,
+    w.HWND, w.HMENU, w.HINSTANCE, w.LPVOID,
+]
+
+user32.ShowWindow.restype = w.BOOL
+user32.ShowWindow.argtypes = [w.HWND, ctypes.c_int]
+
+user32.SetTimer.restype = UINT_PTR
+user32.SetTimer.argtypes = [w.HWND, UINT_PTR, w.UINT, TIMERPROC]
+
+user32.KillTimer.restype = w.BOOL
+user32.KillTimer.argtypes = [w.HWND, UINT_PTR]
+
+user32.PeekMessageW.restype = w.BOOL
+user32.PeekMessageW.argtypes = [ctypes.POINTER(w.MSG), w.HWND, w.UINT, w.UINT, w.UINT]
+
+user32.TranslateMessage.restype = w.BOOL
+user32.TranslateMessage.argtypes = [ctypes.POINTER(w.MSG)]
+
+user32.DispatchMessageW.restype = LRESULT
+user32.DispatchMessageW.argtypes = [ctypes.POINTER(w.MSG)]
+
+user32.DefWindowProcW.restype = LRESULT
+user32.DefWindowProcW.argtypes = [w.HWND, w.UINT, w.WPARAM, w.LPARAM]
+
+user32.DestroyWindow.restype = w.BOOL
+user32.DestroyWindow.argtypes = [w.HWND]
+
+user32.PostQuitMessage.restype = None
+user32.PostQuitMessage.argtypes = [ctypes.c_int]
+
+user32.GetSysColorBrush.restype = w.HBRUSH
+user32.GetSysColorBrush.argtypes = [ctypes.c_int]
+
+user32.GetDC.restype = w.HDC
+user32.GetDC.argtypes = [w.HWND]
+
+user32.ReleaseDC.restype = ctypes.c_int
+user32.ReleaseDC.argtypes = [w.HWND, w.HDC]
+
+user32.UpdateLayeredWindow.restype = w.BOOL
+user32.UpdateLayeredWindow.argtypes = [
+    w.HWND, w.HDC, ctypes.POINTER(w.POINT), ctypes.POINTER(w.SIZE),
+    w.HDC, ctypes.POINTER(w.POINT), w.DWORD,
+    ctypes.POINTER(BLENDFUNCTION), w.DWORD,
+]
+
+gdi32.CreateCompatibleDC.restype = w.HDC
+gdi32.CreateCompatibleDC.argtypes = [w.HDC]
+
+gdi32.CreateDIBSection.restype = w.HBITMAP
+gdi32.CreateDIBSection.argtypes = [
+    w.HDC, ctypes.POINTER(BITMAPINFO), w.UINT,
+    ctypes.POINTER(ctypes.c_void_p), w.HANDLE, w.DWORD,
+]
+
+gdi32.SelectObject.restype = w.HGDIOBJ
+gdi32.SelectObject.argtypes = [w.HDC, w.HGDIOBJ]
+
+gdi32.DeleteObject.restype = w.BOOL
+gdi32.DeleteObject.argtypes = [w.HGDIOBJ]
+
+gdi32.DeleteDC.restype = w.BOOL
+gdi32.DeleteDC.argtypes = [w.HDC]
+
 
 class WindowsOverlay:
     """Show marker frames over a monitor for a while, then disappear."""
