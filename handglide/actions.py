@@ -75,6 +75,20 @@ class SetValue:
 
 
 @dataclass(frozen=True)
+class Launch:
+    """Start an application by name, the way a person would open it.
+
+    Clicking the Start menu and typing an app name works, but it is three
+    steps that can each land somewhere unexpected. Starting the program
+    directly is one step, and the window it opens is verified like any other.
+    """
+
+    app: str
+    args: Tuple[str, ...] = ()
+    type: str = field(default="launch", init=False)
+
+
+@dataclass(frozen=True)
 class Wait:
     ms: int
     type: str = field(default="wait", init=False)
@@ -86,7 +100,7 @@ class Done:
     type: str = field(default="done", init=False)
 
 
-Action = Union[Click, Type, Key, Scroll, Wait, Done, Invoke, SetValue]
+Action = Union[Click, Type, Key, Scroll, Wait, Done, Invoke, SetValue, Launch]
 
 
 def _int(value: Any, name: str, minimum: Optional[int] = None) -> int:
@@ -159,6 +173,14 @@ def parse_action(raw: Any) -> Action:
         if not isinstance(text, str) or text == "":
             raise ActionError("set_value needs a non-empty text string")
         return SetValue(target=dict(target), text=text)
+    if kind == "launch":
+        app = raw.get("app")
+        if not isinstance(app, str) or not app.strip():
+            raise ActionError("launch needs a non-empty app string, like \"notepad\"")
+        args = raw.get("args", [])
+        if not isinstance(args, list) or any(not isinstance(a, str) for a in args):
+            raise ActionError("launch.args must be a list of strings")
+        return Launch(app=app.strip(), args=tuple(args))
     if kind == "wait":
         return Wait(ms=_int(raw.get("ms", 500), "ms", 0))
     if kind == "done":
@@ -167,7 +189,7 @@ def parse_action(raw: Any) -> Action:
             raise ActionError("done.summary must be a string")
         return Done(summary=summary)
     raise ActionError(
-        "unknown action type {!r}; expected click, type, key, scroll, invoke, set_value, wait or done".format(kind)
+        "unknown action type {!r}; expected click, type, key, scroll, invoke, set_value, launch, wait or done".format(kind)
     )
 
 
@@ -215,7 +237,11 @@ def describe(action: Action) -> str:
         return f'set {_target_text(action.target)} to "{action.text[:40]}"'
     if isinstance(action, Wait):
         return f"wait {action.ms} ms"
-    return f"done: {action.summary}" if action.summary else "done"
+    if isinstance(action, Launch):
+        return f"launch {action.app}"
+    if isinstance(action, Done):
+        return f"done: {action.summary}" if action.summary else "done"
+    return type(action).__name__
 
 
 @dataclass(frozen=True)
@@ -271,7 +297,7 @@ def default_expect(action: Action, region_for_point=lambda p: None) -> Expect:
     """A sane expectation when the model did not state one."""
     if isinstance(action, Done):
         return Expect(kind="settle")
-    if isinstance(action, Wait):
+    if isinstance(action, (Wait, Launch)):
         return Expect(kind="settle")
     point = landing_point(action)
     if point is not None:
