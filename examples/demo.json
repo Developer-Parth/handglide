@@ -1,0 +1,25 @@
+{
+  "goal": "add eggs to the notes list and save it",
+  "steps": [
+    {
+      "thought": "Click Save in the browser window.",
+      "action": {"type": "click", "x": 1205, "y": 469},
+      "expect": {"kind": "change", "region": [1130, 446, 150, 46], "min_ratio": 0.005}
+    },
+    {
+      "thought": "Click into the notes body so typing lands there.",
+      "action": {"type": "click", "x": 300, "y": 210},
+      "expect": {"kind": "change", "region": [200, 130, 300, 200]}
+    },
+    {
+      "thought": "Type the new line.",
+      "action": {"type": "type", "text": "EGGS"},
+      "expect": {"kind": "change", "region": [96, 134, 528, 360], "min_ratio": 0.0005}
+    },
+    {
+      "thought": "Save with the keyboard.",
+      "action": {"type": "key", "keys": "ctrl+s"},
+      "expect": {"kind": "change", "region": [700, 140, 620, 380], "min_ratio": 0.001}
+    }
+  ]
+}
