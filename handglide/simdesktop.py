@@ -73,6 +73,11 @@ class SimDesktop:
         n = self.notes
         return (n.x + 16, n.y + 44, n.w - 32, n.h - 60)
 
+    def launch(self, app: str) -> None:
+        """Pretend a program was started: it is recorded, nothing opens."""
+        self.log.append(f"launch {app}")
+        self.status = f"LAUNCHED {app.upper()}"
+
     # ---- actions ---------------------------------------------------------
     def click(self, x: int, y: int, button: str = "left") -> None:
         self.log.append(f"click {button} {x},{y}")
