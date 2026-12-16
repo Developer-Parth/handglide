@@ -26,12 +26,19 @@ from .overlay import write_plan_png
 from .voice import VoiceError, open_voice
 
 
-def _load_script(path: str):
+def _load_script_data(path: str) -> dict:
     with open(path, "r", encoding="utf-8") as fh:
         data = json.load(fh)
-    if isinstance(data, dict):
-        data = data.get("steps", [])
-    return data
+    return data if isinstance(data, dict) else {"steps": data}
+
+
+def _load_script(path: str):
+    return _load_script_data(path).get("steps", [])
+
+
+def _script_goal(data: dict) -> str:
+    goal = data.get("goal")
+    return goal if isinstance(goal, str) else ""
 
 
 def cmd_selftest(args: argparse.Namespace) -> int:
@@ -190,7 +197,8 @@ def build_executor(capture, live: bool, stop_key=None, out_dir=None, overlay=Non
 
 def cmd_run(args: argparse.Namespace) -> int:
     capture = open_capture(args.backend, monitor=args.monitor)
-    script = _load_script(args.script) if args.script else []
+    script_data = _load_script_data(args.script) if args.script else {}
+    script = script_data.get("steps", [])
     try:
         model = open_model(args.model, script=script)
     except ModelError as exc:
@@ -199,7 +207,7 @@ def cmd_run(args: argparse.Namespace) -> int:
         return 2
     live = bool(args.live)
     stop_key = create_stop_key(enabled=live)
-    goal = args.goal or ""
+    goal = args.goal or _script_goal(script_data)
     if args.voice:
         talk = open_voice()
         if not talk.available or talk.using_stubs:
@@ -247,7 +255,7 @@ def cmd_run(args: argparse.Namespace) -> int:
             out = os.path.join(args.out or ".", "final.png")
             write_png(report.final_frame, out)
             print(f"final screen -> {out}")
-        return 0 if report.failed == 0 else 1
+        return 0 if report.outcome == "ok" else 1
     finally:
         capture.close()
         executor.close()
@@ -280,7 +288,8 @@ def cmd_sim(args: argparse.Namespace) -> int:
     desktop = SimDesktop()
     capture = open_capture("sim", desktop=desktop)
     executor = open_executor("sim", desktop=desktop)
-    script = _load_script(args.script) if args.script else DEFAULT_SIM_SCRIPT
+    script_data = _load_script_data(args.script) if args.script else {}
+    script = script_data.get("steps") or DEFAULT_SIM_SCRIPT
     model = open_model("stub", script=script)
     out_dir = args.out or "."
     os.makedirs(out_dir, exist_ok=True)
@@ -288,13 +297,14 @@ def cmd_sim(args: argparse.Namespace) -> int:
     steps = [parse_step(raw) for raw in script]
     plan_path = os.path.join(out_dir, "plan.png")
     write_plan_png(first, [(a, e) for a, e, _t in steps], plan_path)
-    report = AgentLoop(capture, executor, model).run(args.goal or "add eggs to the notes and save it")
+    goal = args.goal or _script_goal(script_data) or "add eggs to the notes and save it"
+    report = AgentLoop(capture, executor, model).run(goal)
     write_png(report.final_frame, os.path.join(out_dir, "final.png"))
     print("\n".join(report.lines()))
     print(f"plan  -> {plan_path}")
     print(f"final -> {os.path.join(out_dir, 'final.png')}")
     print("sim desktop actions: " + " | ".join(desktop.log))
-    return 0 if report.failed == 0 else 1
+    return 0 if report.outcome == "ok" else 1
 
 
 def cmd_uia_bench(args: argparse.Namespace) -> int:
