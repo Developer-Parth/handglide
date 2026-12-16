@@ -107,8 +107,17 @@ class RunReport:
         return sum(1 for s in self.steps if s.verdict and not s.verdict.ok)
 
     @property
+    def rejected(self) -> int:
+        return sum(1 for s in self.steps if s.rejected)
+
+    @property
     def outcome(self) -> str:
         return "ok" if self.failed == 0 and not self.error else "not ok"
+
+    @property
+    def nothing_landed(self) -> bool:
+        """True when every step was refused before any input was sent."""
+        return bool(self.steps) and self.verified == 0 and self.rejected == len(self.steps)
 
     def lines(self) -> List[str]:
         out = [
@@ -116,8 +125,8 @@ class RunReport:
             f"mode: {self.mode or ('dry run (nothing clicked)' if self.dry_run else 'live')}",
             f"stopped: {self.stopped}",
             f"steps: {len(self.steps)}  verified: {self.verified}  failed: {self.failed}  "
-            f"elapsed: {self.elapsed_ms:.0f} ms",
-            f"verdict: {self.outcome}",
+            f"rejected: {self.rejected}  elapsed: {self.elapsed_ms:.0f} ms",
+            self.verdict_line(),
         ]
         for s in self.steps:
             out.append(f"  {s.index}. {describe(s.action) if s.action is not None else 'no action'}"
@@ -128,6 +137,12 @@ class RunReport:
         if self.summary_text:
             out.append(f"done: {self.summary_text}")
         return out
+
+    def verdict_line(self) -> str:
+        line = f"verdict: {self.outcome}"
+        if self.nothing_landed:
+            line += f" (nothing landed: all {len(self.steps)} steps were rejected)"
+        return line
 
 
 class AgentLoop:
