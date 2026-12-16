@@ -137,7 +137,7 @@ handglide/
   check.py          the one-command self check
   simdesktop.py     a fake desktop so all of the above runs anywhere
   cli.py            command line
-tests/              126 tests: python -m unittest discover -s tests -t .
+tests/              141 tests: python -m unittest discover -s tests -t .
 docs/               design notes: architecture, uia, voice, models
 ```
 
@@ -159,6 +159,12 @@ docs/               design notes: architecture, uia, voice, models
 - Verification proves the screen changed where the step said it would. It does
   not prove the change was the right one; that is the model's judgement on the
   next frame.
+- A run always ends with a verdict and the reason it stopped: `done`, the step
+  cap, the stop key, the name of the exception that ended it, or the
+  `--max-seconds` ceiling (300 s by default, `0` turns it off). The ceiling is
+  checked between steps and inside the settle wait, so a screen that keeps
+  moving ends the run instead of hanging. A call that blocks inside a model
+  adapter or inside Windows itself is not interrupted.
 - Windows 10/11 for the real backends. Everything else runs anywhere.
 
 ## License
