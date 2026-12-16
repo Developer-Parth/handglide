@@ -113,3 +113,20 @@ of the overlay.
 - The overlay window is `WS_EX_TRANSPARENT`, so clicks pass through it; it can
   never swallow the click the agent is about to make.
 - The model adapter never creates accounts, keys or payments.
+- Every Win32 function a Windows module calls has its `restype` and `argtypes`
+  declared once, next to the structs. Handles are pointer-sized on 64-bit
+  Windows, and a function left on ctypes' default of C int either truncates the
+  handle it returns or refuses the handle it is given. `tests/test_win_prototypes.py`
+  reads the Windows modules' source on any platform and fails if a call has no
+  full prototype, so the gap cannot come back unnoticed.
+
+## A run always ends with a verdict
+
+`AgentLoop.run` returns a report whatever happens. `stopped` is never empty,
+and every step carries a verdict, a rejection, or the name of the exception
+that ended it, so a run cannot go quiet with nothing to show. An exception
+inside the loop is recorded against its step as `RuntimeError: ...` and ends
+the run with that reason instead of escaping as a traceback. `--max-seconds`
+(300 s by default) is the ceiling: it is checked between steps and passed into
+the settle wait, so a screen that keeps changing ends the run with
+"time limit of 300s reached" rather than waiting on the step cap.
