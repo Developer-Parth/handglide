@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import time
 
-from ..actions import Action, Click, Done, Key, Scroll, Type, Wait
+from ..actions import Action, Click, Done, Key, Launch, Scroll, Type, Wait
 from ..simdesktop import SimDesktop
 
 
@@ -26,6 +26,8 @@ class SimExecutor:
             self.desktop.key(action.keys)
         elif isinstance(action, Scroll):
             self.desktop.scroll(action.x, action.y, action.dy)
+        elif isinstance(action, Launch):
+            self.desktop.launch(action.app)
         elif isinstance(action, Wait):
             time.sleep(min(action.ms, 50) / 1000.0)
         elif isinstance(action, Done):
