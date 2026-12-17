@@ -1,12 +1,15 @@
 {
-  "goal": "open Notepad, type a sentence, and save it to the Desktop",
-  "note": "Every check reads the whole frame, so nothing here depends on the window size or on where a click would land. The one machine-specific value is the Desktop path in the save step; change thukr if the Windows user name differs.",
+  "goal": "open a new Notepad document, type a sentence, and save it",
+  "note": "Notepad is started on its own file, so it opens a fresh document even when Notepad has other tabs restored, and the typing cannot land in a document that was already open. Create that file once before the run, for example: echo. > %TEMP%\\handglide-sentence.txt - Notepad asks whether to create a missing file, and a dialog mid-run is what this example avoids. Ctrl+S then writes the file with no dialog. Every check reads the whole frame, so nothing depends on the window size. Change thukr if the Windows user name differs.",
   "steps": [
     {
-      "thought": "Start Notepad directly instead of hunting through the Start menu.",
+      "thought": "Start Notepad on its own scratch file instead of an empty Notepad, so the sentence cannot be typed into a document that was already open.",
       "action": {
         "type": "launch",
-        "app": "notepad"
+        "app": "notepad",
+        "args": [
+          "C:\\Users\\thukr\\AppData\\Local\\Temp\\handglide-sentence.txt"
+        ]
       },
       "expect": {
         "kind": "change",
@@ -24,7 +27,7 @@
       }
     },
     {
-      "thought": "Notepad puts the caret in the document when it opens, so the sentence can be typed without clicking anywhere.",
+      "thought": "Notepad puts the caret in the document it was started on, so the sentence can be typed without clicking anywhere.",
       "action": {
         "type": "type",
         "text": "handglide typed this sentence on Windows."
@@ -35,53 +38,20 @@
       }
     },
     {
-      "thought": "Save with Ctrl+S so the file dialog opens.",
+      "thought": "The document already has a name, so Ctrl+S writes it in place and no save dialog opens.",
       "action": {
         "type": "key",
         "keys": "ctrl+s"
-      },
-      "expect": {
-        "kind": "change",
-        "min_ratio": 0.002
-      }
-    },
-    {
-      "thought": "Wait for the save dialog.",
-      "action": {
-        "type": "wait",
-        "ms": 900
       },
       "expect": {
         "kind": "settle"
       }
     },
     {
-      "thought": "Type the full path so it lands on the Desktop, not in Documents.",
-      "action": {
-        "type": "type",
-        "text": "C:\\Users\\thukr\\Desktop\\handglide-sentence.txt"
-      },
-      "expect": {
-        "kind": "change",
-        "min_ratio": 0.0005
-      }
-    },
-    {
-      "thought": "Confirm the save.",
-      "action": {
-        "type": "key",
-        "keys": "enter"
-      },
-      "expect": {
-        "kind": "change",
-        "min_ratio": 0.002
-      }
-    },
-    {
-      "thought": "Notepad is back with the sentence in it, so the task is done.",
+      "thought": "The sentence is in the document and written to disk.",
       "action": {
         "type": "done",
-        "summary": "typed a sentence in Notepad and saved it to the Desktop"
+        "summary": "typed a sentence into a new Notepad document and saved it to the temp folder"
       }
     }
   ]
