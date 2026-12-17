@@ -1,6 +1,6 @@
 {
   "goal": "open a new Notepad document, type a sentence, and save it",
-  "note": "Notepad is started on its own file, so it opens a fresh document even when Notepad has other tabs restored, and the typing cannot land in a document that was already open. Create that file once before the run, for example: echo. > %TEMP%\\handglide-sentence.txt - Notepad asks whether to create a missing file, and a dialog mid-run is what this example avoids. Ctrl+S then writes the file with no dialog. Every check reads the whole frame, so nothing depends on the window size. Change thukr if the Windows user name differs.",
+  "note": "Notepad is started on its own file, so it opens a fresh document even when Notepad has other tabs restored, and the typing cannot land in a document that was already open. The path is under C:\\Users\\Public, which exists on every Windows install and needs no user name. Create that file once before the run, for example: echo. > C:\\Users\\Public\\handglide-sentence.txt - Notepad asks whether to create a missing file, and a dialog mid-run is what this example avoids. Ctrl+S then writes the file with no dialog. Every check reads the whole frame, so nothing depends on the window size.",
   "steps": [
     {
       "thought": "Start Notepad on its own scratch file instead of an empty Notepad, so the sentence cannot be typed into a document that was already open.",
@@ -8,7 +8,7 @@
         "type": "launch",
         "app": "notepad",
         "args": [
-          "C:\\Users\\thukr\\AppData\\Local\\Temp\\handglide-sentence.txt"
+          "C:\\Users\\Public\\handglide-sentence.txt"
         ]
       },
       "expect": {
