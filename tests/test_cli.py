@@ -36,6 +36,18 @@ class ExamplePlanTests(unittest.TestCase):
                 self.assertNotEqual(raw["action"]["type"], "click")
                 self.assertNotIn("region", raw.get("expect") or {})
 
+    def test_the_notepad_plan_gives_notepad_its_own_file(self):
+        import json
+
+        path = os.path.join(EXAMPLES, "notepad-save.json")
+        with open(path, "r", encoding="utf-8") as fh:
+            data = json.load(fh)
+        launch = [raw for raw in data["steps"] if raw["action"]["type"] == "launch"]
+        self.assertEqual(len(launch), 1)
+        args = launch[0]["action"].get("args") or []
+        self.assertTrue(args, "launch must name a file, or Notepad reuses an open tab")
+        self.assertTrue(args[0].lower().endswith(".txt"))
+
     def test_the_demo_plan_parses(self):
         import json
 
