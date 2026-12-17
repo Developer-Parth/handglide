@@ -137,7 +137,7 @@ handglide/
   check.py          the one-command self check
   simdesktop.py     a fake desktop so all of the above runs anywhere
   cli.py            command line
-tests/              148 tests: python -m unittest discover -s tests -t .
+tests/              149 tests: python -m unittest discover -s tests -t .
 docs/               design notes: architecture, uia, voice, models
 ```
 
